@@ -228,8 +228,8 @@ const V = {
     ${src("Harborview integrations call", [["Owen", "If Felicity can't write directly to your diary, the most we could realistically do is propose a time and hand it to a human to actually place in the diary."]])}
     <div class="det">
       <div class="r"><span class="ok">✓</span><span>Creates viewing appointments <span class="note">· each one is read back before Felicity says “confirmed”</span></span></div>
-      <div class="r"><span class="no">✗</span><span>Cancels or moves them <span class="note">· the new slot is saved first; your office removes the old one as a task (#8)</span></span></div>
-      <div class="r"><span class="ok">✓</span><span>142 listings, each with an ID <span class="note">· bookings use the ID, never a typed address (#1)</span></span></div>
+      <div class="r"><span class="no">✗</span><span>Cancels or moves them <span class="note">· the new slot is saved first; your office removes the old one as a task</span></span></div>
+      <div class="r"><span class="ok">✓</span><span>142 listings, each with an ID <span class="note">· bookings use the ID, never a typed address</span></span></div>
       <div class="r"><span class="ok">✓</span>38 listings with a current tenancy</div>
       <div class="r"><span class="wa">!</span>Viewing blocks on 23 listings, none on 119</div>
       <div class="r"><span class="wa">!</span>3 staff; Desmond has no diary entries in 90 days</div>
@@ -253,7 +253,7 @@ const V = {
         ${opt("noBlock", "oneoff", "Book a one-off from free diary time", "As Callum does. If no diary is free, the office gets the prospect's times.")}
         ${opt("noBlock", "branch", "Send the prospect's times to the branch", "Your team books it. Slower: prospects wait for a person.")}
       </div>
-      <div class="why">119 of your listings have no block. In the pack's one-week sample, 71 of 90 qualified prospects were at listings with no block (#5).</div></div>`,
+      <div class="why">119 of your listings have no block. In one week's sample, 71 of 90 qualified prospects were at listings with no block.</div></div>`,
 
   people: () => {
     const p = paper();
@@ -303,7 +303,7 @@ const V = {
       <div class="row"><span class="chip ${S.dnlvTag ? "sel" : ""}" onclick="S.dnlvTag=!S.dnlvTag;S.answered.add('dnlv');render()">${S.dnlvTag ? "✓" : "+"} PMS tag “Do not let view” · 4 found</span>
         <input type="text" id="dnlvin" placeholder="Add a phone number or email, press Enter" style="flex:1;min-width:230px" onkeydown="if(event.key==='Enter'&&this.value.trim()){S.dnlvPeople.push(this.value.trim());S.answered.add('dnlv');render();$('dnlvin').focus()}"></div>
       <div style="margin-top:6px">${S.dnlvPeople.map((x, i) => `<span class="tag">${esc(x)} <b onclick="S.dnlvPeople.splice(${i},1);render()">×</b></span>`).join("")}</div>
-      <div class="lock">🔒 A prospect is known by phone or email on any channel, so WhatsApp and email count as one person (#12). That match is checked against this list before every offer; a name-only match goes to your team, never guessed.</div></div>`,
+      <div class="lock">🔒 A prospect is known by phone or email on any channel, so WhatsApp and email count as one person. That match is checked against this list before every offer; a name-only match goes to your team, never guessed.</div></div>`,
 
   rules: () => `<h2>Your rules, in your words</h2><p class="lede">Anything the questions didn't cover. Write it the way you'd tell a new negotiator.</p>
     <div class="q first"><div class="ql">Viewing rules ${st("rules")}</div>
@@ -314,21 +314,13 @@ const V = {
       <div class="why">Rules can make Felicity stricter, never looser. A rule that clashes with a guarantee is saved, and the guarantee wins.</div></div>`,
 
   start: () => {
-    const c = (h, step, arr) => `<div class="sumc" onclick="go(${STEPS.findIndex(s => s.id === step)})"><h4>${h}<span>Edit</span></h4>${arr.map(([a, b]) => `<div class="l"><span>${a}</span><span>${b}</span></div>`).join("")}</div>`;
-    const left = allMissing(), r = interpret(S.rules);
-    return `<h2>Handoffs, then start</h2><p class="lede">When Felicity can't finish something, it becomes a task with an owner and a deadline, never a dead end (#3).</p>
+    const left = allMissing();
+    return `<h2>Handoffs, then start</h2><p class="lede">When Felicity can't finish something, it becomes a task with an owner and a deadline, never a dead end.</p>
     <div class="q first" id="q-owner"><div class="ql">Who picks up Felicity's handoffs? ${S.owner === null ? pill("need") : pill("ans")}</div>
       <div class="row" style="margin-top:6px">${S.staff.map((n, i) => `<span class="chip ${S.owner === i ? "sel" : ""}" onclick="set('owner',${i})">${esc(n.name)}</span>`).join("")}<span class="chip ${S.owner === "email" ? "sel" : ""}" onclick="set('owner','email');setTimeout(()=>$('ownerEmail').focus(),0)">A shared inbox</span></div>
       ${S.owner === "email" ? `<div class="row" style="margin-top:8px"><input type="email" id="ownerEmail" value="${esc(S.ownerEmail)}" placeholder="lettings@bellhaven.example" style="width:280px" oninput="S.ownerEmail=this.value;soft()"></div>` : ""}
       <div class="row" style="margin-top:10px">Picked up within ${seg("pickup", [["2 working hours", "2 working hours"], ["same working day", "Same day"], ["next working day", "Next day"]])}</div></div>
-    <div class="q"><div class="ql">Your setup</div>
-      <div class="sum">
-        ${c("Viewings", "viewings", [["Model", S.model ? MODEL[S.model] : "⚠ not answered"], ["No block", S.noBlock === "oneoff" ? "book a one-off" : "send to branch"]])}
-        ${c("People", "people", S.staff.map(n => [n.name, n.diary ? DIARY[n.diary] + (n.diary === "paper" ? ` · ${S.print}` : "") : "⚠ not answered"]))}
-        ${c("Occupied homes", "tenants", [["Notice", `${S.tenantNotice} hours`], ["No reply", `${S.chases} chases, then ${staffName(S.tenantOwner)}`]])}
-        ${c("Your rules", "rules", [["Result", counts(r)]])}
-      </div></div>
-    ${left.length ? `<div class="hint" style="margin-top:4px">${left.length} answer${left.length > 1 ? "s" : ""} still needed: ${STEPS.filter(s => missing(s.id).length).map(s => `<button class="link" onclick="jump(${STEPS.indexOf(s)})">${s.t} →</button>`).join(" ")}</div>` : ""}
+    ${STEPS.some(s => s.id !== "start" && missing(s.id).length) ? `<div class="hint" style="margin-top:4px">Still to answer: ${STEPS.filter(s => s.id !== "start" && missing(s.id).length).map(s => `<button class="link" onclick="jump(${STEPS.indexOf(s)})">${s.t} →</button>`).join(" ")}</div>` : ""}
     <div class="navbar" style="justify-content:flex-start">${S.testing ? `<span class="ok">✓ Testing mode is on: Felicity drafts replies to new enquiries, contacts nobody, and every draft is graded.</span> <button onclick="S.testing=false;render()">Stop</button>`
       : `<button class="primary ${left.length ? "soft" : ""}" onclick="startTesting()">Start testing mode</button><span class="note">Drafts replies to real enquiries, contacts nobody. You switch her on later.</span>`}</div>`;
   },

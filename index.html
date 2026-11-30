@@ -43,9 +43,8 @@
   .why{font-size:12.5px;color:var(--muted);margin-top:8px}
   .pill{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
   .p-det{background:var(--greenbg);color:var(--green)} .p-def{background:var(--greybg);color:var(--grey)} .p-ans{background:var(--blue);color:var(--navy)} .p-need{background:var(--amberbg);color:var(--amber)}
-  .src{background:var(--peach);border:1px solid var(--peachline);border-radius:8px;padding:6px 10px;margin:6px 0 10px;font-size:13px;color:#5b4430}
-  .src .sh{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:800;color:#8a5a32;display:block}
-  .src b{font-weight:800}
+  .src{font-size:12.8px;color:var(--muted);margin:2px 0 10px;padding-left:9px;border-left:2px solid var(--peachline);font-style:italic}
+  .src span{font-style:normal;font-weight:700;color:#8a5a32}
   .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:9px}
   .opt{border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer;background:#fff;position:relative}
   .opt:hover{border-color:#b9c3cf} .opt.sel{border-color:var(--navy);background:var(--blue)}
@@ -97,7 +96,7 @@
   .msg small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;opacity:.65;margin-bottom:1px}
   .m-p{align-self:flex-end;background:#dcf5d3} .m-f{align-self:flex-start;background:#fff} .m-t{align-self:flex-start;background:#fff7e6;border:1px solid #f1d9a8}
   .m-s{align-self:stretch;background:transparent;box-shadow:none;font-size:12px;color:#5f6670;border-left:2px solid #b9c3cf;border-radius:0;padding:1px 8px;max-width:100%}
-  .m-s.good{border-left-color:var(--green)}
+  .m-s.good{border-left-color:var(--green)} .m-s.rule{border-left-color:#6b3fa0;color:#5a3a86} .m-s.lock{border-left-color:var(--navy);color:var(--navy)}
   .pvnote{font-size:12px;color:var(--muted);margin-top:8px}
   footer{max-width:1360px;margin:0 auto;padding:0 24px 30px;font-size:12.5px;color:var(--muted)}
 </style>
@@ -147,7 +146,8 @@ const MODEL = {blocks: "Viewing blocks", oneoff: "One-off slots", open: "Open da
 const DIARY = {calendar: "Synced calendar", pms: "Shared PMS diary", paper: "Printed sheet"};
 const pill = k => `<span class="pill p-${k}">${{det: "Detected", def: "Default", ans: "Answered", need: "Needs an answer"}[k]}</span>`;
 const st = k => pill(S.answered.has(k) ? "ans" : "def");
-const src = (call, lines) => `<div class="src"><span class="sh">Asked today on the ${call}</span>${lines.map(([w, t]) => `<div><b>${w}:</b> “${t}”</div>`).join("")}</div>`;
+const src = (call, lines) => { const [w, t] = lines[0]; const c = call.replace(" onboarding call", " call").replace(" technical call", " call").replace(" integrations call", " call").replace(" feedback session", " session");
+  return `<div class="src"><span>${w}, ${c}:</span> “${t}”</div>`; };
 
 // ---------- required answers ----------
 function missing(id) {
@@ -317,41 +317,53 @@ function interpHtml(rs) {
 }
 
 // ---------- live preview ----------
-const SCEN = [["tenant", "Occupied flat"], ["noblock", "No block"], ["late", "After the print"]];
+const SCEN = [["tenant", "Occupied flat"], ["booking", "Booking a viewing"], ["late", "After the print"]];
 const owner = () => S.owner === null ? "the branch (owner not set yet)" : S.owner === "email" ? (S.ownerEmail || "the shared inbox") : staffName(S.owner);
+const fmt = mins => { const h = Math.floor(mins / 60), m = mins % 60; return `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""}${h < 12 ? "am" : "pm"}`; };
 function script() {
   const m = [], p = t => m.push(["p", t]), f = t => m.push(["f", t]), s = (t, c = "") => m.push(["s", t, c]), tn = t => m.push(["t", t]);
+  const rs = interpret(S.rules);
+  const yourRule = street => rs.filter(r => r.k === "ok" && r.raw.toLowerCase().includes(street)).forEach(r => s(`Your rule applies here: “${r.raw}” She includes it in this reply.`, "rule"));
+  const overridden = g => rs.filter(r => r.k === "x" && r.g === g).forEach(r => s(`Your rule “${r.raw}” doesn't apply: 🔒 ${g}.`, "lock"));
   if (S.scenario === "tenant") {
     p("Hi, is Flat 2, 14 Aldermoor Close still available? Could I view this week?");
     s("Matched listing BH-1042 exactly, not 41 Aldermoor Close. Current tenancy found.", "good");
     f("Thanks for getting in touch! Yes, it's available. Someone lives there now, so I'll check times with them first and come back to you as soon as they reply. Which days usually suit you?");
+    yourRule("aldermoor");
     tn(`<small>To the tenant</small>Hi, it's Felicity from Bellhaven Lettings. We'd like to show Flat 2 to someone looking to rent. Which times this week suit you? We'll always give at least ${S.tenantNotice} hours' notice.`);
     s(`No reply. Chased ${S.chases}× ${S.chaseGap}h apart. Still nothing → task to ${staffName(S.tenantOwner)}, due ${S.pickup}.`);
+    overridden("Tenant first");
     f("I'm still waiting to hear from the current tenant. I won't book a time they haven't agreed to, so the office is following it up and will be in touch.");
-  } else if (S.scenario === "noblock") {
-    p("Can I see 9 Fenn Road? I'm free most evenings after 6.");
-    s("No viewing block on this listing.");
-    if (S.noBlock === "oneoff") {
-      s("Free diary time found with Sam Okafor.", "good");
-      f("Thanks! I can offer Thursday at 6:30pm or Friday at 6:15pm. Which suits you?");
-      p("Thursday please");
-      s("Saved to the PMS and read back ✓", "good");
-      f("You're booked: Thursday 6:30pm at 9 Fenn Road with Sam.");
-    } else {
-      s(`Times passed to ${owner()}, due ${S.pickup}.`);
-      f("Thanks! I've passed your times to the Elmsgate team, and they'll be in touch to book it.");
-    }
+  } else if (S.scenario === "booking") {
+    const neg = S.staff.find(x => x.diary && x.diary !== "paper") || S.staff[0], nf = first(neg.name);
+    p("Hi, can I come and see 9 Fenn Road this week?");
+    overridden("Only real availability");
+    const oneoff = () => { s(`Free time found in ${neg.name}'s diary.`, "good"); f("Thanks! I can offer Thursday at 6:30pm or Friday at 6:15pm. Which suits you?"); yourRule("fenn road"); p("Thursday please"); s("Saved to the PMS and read back ✓", "good"); overridden("Confirm only what is real"); f(`You're booked: Thursday 6:30pm at 9 Fenn Road with ${nf}.`); };
+    const noBlock = why => { s(why); if (S.noBlock === "oneoff") oneoff(); else { s(`Times passed to ${owner()}, due ${S.pickup}.`); f("Thanks! I've passed your times to the Elmsgate team, and they'll be in touch to book it."); yourRule("fenn road"); } };
+    if (!S.model) s("Answer “How does this branch usually run viewings?” to see how she offers times.");
+    else if (S.model === "blocks") {
+      const n = Math.max(1, Math.floor(S.blockLen / S.slotLen)), a = 14 * 60 + S.slotLen, b2 = 14 * 60 + S.slotLen * Math.max(2, n - 2);
+      s(`${neg.name} has a viewing block at 9 Fenn Road on Tuesday, 2pm–${fmt(14 * 60 + S.blockLen)}: ${n} slots of ${S.slotLen} min.`, "good");
+      f(`Thanks! We're at 9 Fenn Road on Tuesday from 2pm. Could you do ${fmt(a)}${n > 2 ? ` or ${fmt(b2)}` : ""}?`); yourRule("fenn road");
+      p(`${fmt(a)} please`); s("Saved to the PMS and read back ✓", "good"); overridden("Confirm only what is real");
+      f(`You're booked: Tuesday ${fmt(a)} at 9 Fenn Road with ${nf}.`);
+    } else if (S.model === "open") {
+      f("Thanks! The next open day at 9 Fenn Road is Saturday 10am–12pm. Can you make it?"); yourRule("fenn road");
+      p("I can't do Saturday, sorry");
+      noBlock("They can't make the open day, so your no-block choice applies.");
+    } else if (S.model === "oneoff") { s("This branch books one-off slots."); oneoff(); }
+    else noBlock("No viewing block on this listing (blocks are set up on 23 others), so your no-block choice applies.");
   } else {
     const d = paper()[0];
     if (!d) { s("Nobody works from a printed sheet, so there's no print cut-off. Set someone's diary to “Printed sheet” in “Who shows people round” to see this."); return m; }
     p("Any chance of a viewing at 22 Mill Lane this afternoon?");
     s(`${d.name}'s sheet was printed at ${S.print}. A booking now won't be on it.`);
     if (S.late === "tick") {
-      f(`4:15pm today with ${first(d.name)} is requested. I'll confirm as soon as the office has let ${first(d.name)} know.`);
+      f(`4:15pm today with ${first(d.name)} is requested. I'll confirm as soon as the office has let ${first(d.name)} know.`); yourRule("mill lane");
       s(`Task to ${staffName(S.printer)}: tell ${first(d.name)}, then tick. Not ticked within ${S.tickWithin} min → prospect offered the next slot.`);
       s(`${first(staffName(S.printer))} ticked ✓`, "good");
       f("Confirmed: 4:15pm today at 22 Mill Lane.");
-    } else f("Today's viewings are already set, I'm afraid. The earliest I can offer is tomorrow morning. Would that work?");
+    } else { f("Today's viewings are already set, I'm afraid. The earliest I can offer is tomorrow morning. Would that work?"); yourRule("mill lane"); }
   }
   return m;
 }

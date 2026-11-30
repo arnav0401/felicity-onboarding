@@ -130,7 +130,6 @@ const S = {
   answered: new Set(), visited: new Set(), testing: false, scenario: "tenant", addOpen: false,
 };
 const STEPS = [
-  {id: "connect", t: "Connect your PMS"},
   {id: "viewings", t: "How you run viewings"},
   {id: "people", t: "Who shows people round"},
   {id: "tenants", t: "Occupied homes"},
@@ -188,7 +187,6 @@ const counts = rs => `${rs.filter(r => r.k === "ok").length} applied · ${rs.fil
 // ---------- timeline ----------
 function summary(id) {
   return {
-    connect: "Creates viewings · can't cancel or move",
     viewings: S.model ? `${MODEL[S.model]} · no block → ${S.noBlock === "oneoff" ? "one-off" : "branch"}` : "",
     people: S.staff.map(p => `${first(p.name)}: ${p.diary ? DIARY[p.diary] + (p.diary === "paper" ? " " + S.print : "") : "?"}`).join(" · "),
     tenants: `${S.tenantNotice}h notice · ${S.chases} chase${S.chases > 1 ? "s" : ""} → ${first(staffName(S.tenantOwner))}`,
@@ -223,20 +221,6 @@ const seg = (key, arr) => `<span class="seg">${arr.map(([v, t]) => `<button clas
 
 // ---------- steps ----------
 const V = {
-  connect: () => `<h2>Connect your PMS</h2><p class="lede">Felicity reads what she can from your system, so you only answer what it can't tell her.</p>
-    <div class="q first"><div class="ql">What Felicity found ${pill("det")}</div>
-    ${src("Harborview integrations call", [["Owen", "If Felicity can't write directly to your diary, the most we could realistically do is propose a time and hand it to a human to actually place in the diary."]])}
-    <div class="det">
-      <div class="r"><span class="ok">✓</span><span>Creates viewing appointments <span class="note">· each one is read back before Felicity says “confirmed”</span></span></div>
-      <div class="r"><span class="no">✗</span><span>Cancels or moves them <span class="note">· the new slot is saved first; your office removes the old one as a task</span></span></div>
-      <div class="r"><span class="ok">✓</span><span>142 listings, each with an ID <span class="note">· bookings use the ID, never a typed address</span></span></div>
-      <div class="r"><span class="ok">✓</span>38 listings with a current tenancy</div>
-      <div class="r"><span class="wa">!</span>Viewing blocks on 23 listings, none on 119</div>
-      <div class="r"><span class="wa">!</span>3 staff; Desmond has no diary entries in 90 days</div>
-      <div class="r"><span class="ok">✓</span>4 contacts tagged “Do not let view”</div>
-    </div>
-    <div class="why">The two <span class="wa">!</span> lines become questions in the next two steps.</div></div>`,
-
   viewings: () => `<h2>How you run viewings</h2><p class="lede">This decides how Felicity offers times. You can change it for single properties later.</p>
     <div class="q first" id="q-model"><div class="ql">How does this branch usually run viewings? ${S.model ? pill("ans") : pill("need")}</div>
       ${src("Bellhaven onboarding call", [["Owen", "Do you run viewing blocks, or is it one-off slots as they come in?"], ["Priya", "Bit of both, depends on the property."]])}
@@ -317,6 +301,7 @@ const V = {
     const left = allMissing();
     return `<h2>Handoffs, then start</h2><p class="lede">When Felicity can't finish something, it becomes a task with an owner and a deadline, never a dead end.</p>
     <div class="q first" id="q-owner"><div class="ql">Who picks up Felicity's handoffs? ${S.owner === null ? pill("need") : pill("ans")}</div>
+      <div class="det" style="margin:6px 0 8px"><div class="r"><span class="wa">!</span><span>Your PMS creates viewings but can't cancel or move them ${pill("det")} <span class="note">· so cancellations and moves come to this person as tasks, after Felicity has saved the new slot</span></span></div></div>
       <div class="row" style="margin-top:6px">${S.staff.map((n, i) => `<span class="chip ${S.owner === i ? "sel" : ""}" onclick="set('owner',${i})">${esc(n.name)}</span>`).join("")}<span class="chip ${S.owner === "email" ? "sel" : ""}" onclick="set('owner','email');setTimeout(()=>$('ownerEmail').focus(),0)">A shared inbox</span></div>
       ${S.owner === "email" ? `<div class="row" style="margin-top:8px"><input type="email" id="ownerEmail" value="${esc(S.ownerEmail)}" placeholder="lettings@bellhaven.example" style="width:280px" oninput="S.ownerEmail=this.value;soft()"></div>` : ""}
       <div class="row" style="margin-top:10px">Picked up within ${seg("pickup", [["2 working hours", "2 working hours"], ["same working day", "Same day"], ["next working day", "Next day"]])}</div></div>
